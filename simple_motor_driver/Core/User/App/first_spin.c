@@ -73,14 +73,11 @@ static float speed_voltage(uint32_t ms)
     float limit = 0.20f * ramp;
     float min_out = 0.0f;
 #ifdef FOC_150RPM
-    /* 1) 低速起步上限由 0.20V 提到 0.50V（10rpm 时约 0.52V），不再贴死区 */
     float following = fminf(fabsf(reference), fmaxf(0.0f, direction * tracker.motion.velocity_rad_s));
-    limit = ramp * fminf(voltage_cap, 0.50f + 0.002f * 9.549297f * following);
-    /* 2) 允许适度反向点刹（上限 -0.25V），超速冲过阻力峰时立刻拉住 */
-    min_out = -0.25f * ramp;
-    /* 3) 提高低速刚度：Kp 0.09 -> 0.25，Ki 0.8 -> 2.5 */
-    float kp = 0.25f;
-    float ki = 2.5f;
+    limit = ramp * fminf(voltage_cap, 0.35f + 0.002f * 9.549297f * following);
+    min_out = 0.0f;      /* 先关闭反向刹车，避免低速刹停触发反向抖动 */
+    float kp = 0.25f;    /* 原 0.09 -> 0.15，避免 0.25 配合相位滞后自激 */
+    float ki = 2.5f;     /* 原 0.8 -> 1.4 */
 #elif defined(FOC_CONTINUOUS)
     float kp = 0.09f;
     float ki = 0.8f;

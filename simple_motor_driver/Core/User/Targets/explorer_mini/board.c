@@ -121,8 +121,17 @@ uint32_t board_sample_tick_ms(void)
 static bool read_registers(void *bus, uint8_t address, uint8_t reg,
                            uint8_t *bytes, uint16_t length)
 {
-    return HAL_I2C_Mem_Read(bus, address << 1, reg, I2C_MEMADD_SIZE_8BIT,
-                            bytes, length, 2u) == HAL_OK;
+    if (HAL_I2C_Mem_Read(bus, address << 1, reg, I2C_MEMADD_SIZE_8BIT,
+                         bytes, length, 2u) == HAL_OK) {
+        return true;
+    }
+    /* 通信失败或 BUSY 锁死时自动解锁并重建 I2C1，仍返回 false 保持故障保护 */
+    if (bus == &hi2c1) {
+        HAL_I2C_DeInit(&hi2c1);
+        I2C1_Bus_Recover();
+        MX_I2C1_Init();
+    }
+    return false;
 }
 
 static uint32_t board_time_us(void)

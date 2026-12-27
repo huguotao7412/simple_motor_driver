@@ -21,7 +21,54 @@
 #include "i2c.h"
 
 /* USER CODE BEGIN 0 */
+static void i2c1_delay_us(void)
+{
+  /* 168 MHz 下约 5~10 us，对应 ~50-100 kHz 恢复时钟 */
+  for (volatile uint32_t i = 0; i < 300u; ++i) {
+    __NOP();
+  }
+}
 
+void I2C1_Bus_Recover(void)
+{
+  GPIO_InitTypeDef gpio = {0};
+
+  __HAL_RCC_GPIOB_CLK_ENABLE();
+  __HAL_RCC_I2C1_CLK_ENABLE();
+  __HAL_RCC_I2C1_FORCE_RESET();
+  i2c1_delay_us();
+  __HAL_RCC_I2C1_RELEASE_RESET();
+
+  /* PB8(SCL)、PB9(SDA) 切为开漏输出，先拉高释放总线 */
+  HAL_GPIO_WritePin(GPIOB, GPIO_PIN_8 | GPIO_PIN_9, GPIO_PIN_SET);
+  gpio.Pin = GPIO_PIN_8 | GPIO_PIN_9;
+  gpio.Mode = GPIO_MODE_OUTPUT_OD;
+  gpio.Pull = GPIO_NOPULL;
+  gpio.Speed = GPIO_SPEED_FREQ_HIGH;
+  HAL_GPIO_Init(GPIOB, &gpio);
+  i2c1_delay_us();
+
+  /* 发 9 个 SCL 脉冲，强迫卡在半路的 AS5600 吐完当前字节并释放 SDA */
+  for (int i = 0; i < 9; ++i) {
+    if (HAL_GPIO_ReadPin(GPIOB, GPIO_PIN_9) == GPIO_PIN_SET) {
+      break;
+    }
+    HAL_GPIO_WritePin(GPIOB, GPIO_PIN_8, GPIO_PIN_RESET);
+    i2c1_delay_us();
+    HAL_GPIO_WritePin(GPIOB, GPIO_PIN_8, GPIO_PIN_SET);
+    i2c1_delay_us();
+  }
+
+  /* 补一个标准 STOP 条件：SCL 高电平时 SDA 由低拉高 */
+  HAL_GPIO_WritePin(GPIOB, GPIO_PIN_8, GPIO_PIN_RESET);
+  i2c1_delay_us();
+  HAL_GPIO_WritePin(GPIOB, GPIO_PIN_9, GPIO_PIN_RESET);
+  i2c1_delay_us();
+  HAL_GPIO_WritePin(GPIOB, GPIO_PIN_8, GPIO_PIN_SET);
+  i2c1_delay_us();
+  HAL_GPIO_WritePin(GPIOB, GPIO_PIN_9, GPIO_PIN_SET);
+  i2c1_delay_us();
+}
 /* USER CODE END 0 */
 
 I2C_HandleTypeDef hi2c1;
@@ -35,7 +82,7 @@ void MX_I2C1_Init(void)
   /* USER CODE END I2C1_Init 0 */
 
   /* USER CODE BEGIN I2C1_Init 1 */
-
+  I2C1_Bus_Recover();
   /* USER CODE END I2C1_Init 1 */
   hi2c1.Instance = I2C1;
   hi2c1.Init.ClockSpeed = 400000;
