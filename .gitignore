@@ -1,0 +1,13 @@
+# STM32CubeIDE generated intermediates
+simple_motor_driver/Debug/
+simple_motor_driver/Release/
+
+# Large runtime captures and rendered plots
+build/*.raw
+build/*.raw.stop
+build/*.csv
+build/*.svg
+
+# Local tool and editor state
+.vscode/
+.idea/

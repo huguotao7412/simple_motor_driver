@@ -1,0 +1,17 @@
+#ifndef MOTOR_APP_H
+#define MOTOR_APP_H
+
+#define EXP_HAND_TURN 2
+#define EXP_SVPWM_BENCH 3
+#define EXP_FIRST_SPIN 4
+#define EXP_ALIGNMENT 5
+#define EXP_VOLTAGE_FOC 6
+#ifndef MOTOR_EXPERIMENT
+#define MOTOR_EXPERIMENT EXP_SVPWM_BENCH
+#endif
+#define POWERED_EXPERIMENT (MOTOR_EXPERIMENT == EXP_FIRST_SPIN || MOTOR_EXPERIMENT == EXP_ALIGNMENT || MOTOR_EXPERIMENT == EXP_VOLTAGE_FOC)
+
+void motor_app_init(void);
+void motor_app_poll(void);
+
+#endif
