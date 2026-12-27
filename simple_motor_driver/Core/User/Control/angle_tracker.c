@@ -153,7 +153,7 @@ bool angle_update(AngleTracker *t, float rad, uint32_t sample_us)
         update_m_method(t, rad, sample_us);
         update_t_method(t, current_count, t->previous_us, sample_us);
         float dt = elapsed * 1e-6f;
-        float alpha = dt / (0.020f + dt);
+        float alpha = dt / (0.010f + dt);
         float estimate = select_speed(t, sample_us);
         t->motion.velocity_rad_s += alpha *
             (estimate - t->motion.velocity_rad_s);

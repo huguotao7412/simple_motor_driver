@@ -2,7 +2,7 @@
 
 **新会话从 [项目进度与交接](docs/项目进度.md) 开始。** 这里记录最近一次实机结果、当前接线、标定值和下一步任务。
 
-[第六、七阶段电压模式 FOC 与速度 PI](docs/电压模式FOC.md) [Kp=0.09 对照版](build/foc_continuous_kp009_12v_f407zg.hex) 已完成三档[正向](build/kp009_20261224_203715.svg)与[反向](build/kp009_reverse_20261224_203950.svg)实测对比。[Kp=0.06 持续运行基线](build/foc_continuous_12v_f407zg.hex)（I0=7），实机持续运行、松手停机与运行中调速正常，运行卡顿待排查。旧版 300 ms 短测已确认换向和调速正常。
+[第六、七阶段电压模式 FOC 与速度 PI](docs/电压模式FOC.md) 已扩展到[10～200 rpm M/T 混合测速版](build/foc_10_to_200rpm_mt_12v_f407zg.hex)。最新实机反馈 10、15 rpm 两档仍有顿戳，25 rpm 以上档位顺滑，低速扰动正在定位。[Kp=0.09 对照版](build/foc_continuous_kp009_12v_f407zg.hex) 的旧版三档[正向](build/kp009_20261224_203715.svg)与[反向](build/kp009_reverse_20261224_203950.svg)数据仍作为基线。
 
 默认运行[第三阶段三相 PWM 验证](docs/SVPWM验证.md)。只接探索者 F407ZG 和串口，PC6～PC8 输出逻辑 PWM，PC9 保持低电平，驱动板断开。
 

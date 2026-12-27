@@ -41,7 +41,7 @@ static float electrical;
         10, 15, 25, 40, 60, 85, 115, 150, 200
     };
 static const float speed_trip = 240.0f * 0.104719755f;
-static const float voltage_cap = 0.50f;
+static const float voltage_cap = 0.80f;
 #else
 static const float levels[] = {10, 20, 30}; /* mechanical rpm magnitude */
 static const float speed_trip = 12.0f;
@@ -71,20 +71,31 @@ static float speed_voltage(uint32_t ms)
 #endif
     float error = direction * (reference - tracker.motion.velocity_rad_s);
     float limit = 0.20f * ramp;
+    float min_out = 0.0f;
 #ifdef FOC_150RPM
-    /* Add voltage headroom only as the shaft follows the ramp. */
-    float following = fminf(fabsf(reference), fmaxf(0, direction * tracker.motion.velocity_rad_s));
-    limit = ramp * fminf(voltage_cap, 0.20f + 0.002f * 9.549297f * following);
-#endif
-#ifdef FOC_CONTINUOUS
-    float p = 0.09f * error;
+    /* 1) 低速起步上限由 0.20V 提到 0.50V（10rpm 时约 0.52V），不再贴死区 */
+    float following = fminf(fabsf(reference), fmaxf(0.0f, direction * tracker.motion.velocity_rad_s));
+    limit = ramp * fminf(voltage_cap, 0.50f + 0.002f * 9.549297f * following);
+    /* 2) 允许适度反向点刹（上限 -0.25V），超速冲过阻力峰时立刻拉住 */
+    min_out = -0.25f * ramp;
+    /* 3) 提高低速刚度：Kp 0.09 -> 0.25，Ki 0.8 -> 2.5 */
+    float kp = 0.25f;
+    float ki = 2.5f;
+#elif defined(FOC_CONTINUOUS)
+    float kp = 0.09f;
+    float ki = 0.8f;
 #else
-    float p = 0.06f * error;
+    float kp = 0.06f;
+    float ki = 0.8f;
 #endif
-    float candidate = integral_v + 0.8f * error * dt;
-    if (error < 0 || p + candidate <= limit)
-        integral_v = fmaxf(0, candidate);
-    return uq_sign * fminf(limit, fmaxf(0, p + integral_v));
+    float p = kp * error;
+    float candidate = integral_v + ki * error * dt;
+    /* 积分仍钳在 >= 0，防止稳态倒转触发 REVERSED；靠负向 P 项实现瞬间点刹 */
+    if ((error < 0.0f && p + candidate >= min_out) ||
+        (error >= 0.0f && p + candidate <= limit)) {
+        integral_v = fminf(limit, fmaxf(0.0f, candidate));
+    }
+    return uq_sign * fminf(limit, fmaxf(min_out, p + integral_v));
 }
 
 static void select_command(uint32_t now, bool allowed)
