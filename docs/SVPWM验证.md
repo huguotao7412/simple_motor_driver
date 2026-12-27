@@ -17,5 +17,5 @@
 
 算法按虚拟母线 12 V、Ud=0、Uq=4.8 V 计算。先把 d/q 向量等比例限制在线性调制圆内，反 Park、反 Clarke 后向三相注入相同的零序分量，使最大和最小占空比围绕 50% 对称。TIM6 每毫秒计时，主循环更新三路 CCR。TIM8 中心对齐周期为 2 × 3360 / 168 MHz。每 10 ms 发送 6 个 float 加 4 字节帧尾。
 
-[仿真波形](../build/svpwm_reference.svg) · [一周期寄存器值](../build/svpwm_compare.csv) · [仿真测试](../tests/svpwm_test.c)
+[仿真测试](../tests/svpwm_test.c) · 历史波形 `svpwm_reference.svg` 和寄存器记录 `svpwm_compare.csv` 未随 Git 上传。
 
