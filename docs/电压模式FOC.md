@@ -1,5 +1,7 @@
 # 第六、七阶段 · 电压模式 FOC 与速度 PI
 
+后续的 I0=9～12 见[平滑速度环与旋钮](平滑速度环与旋钮.md)。
+
 ## 九档速度环（I0=8，源码 3642a29）
 
 默认构建为 PWM 验证。九档模式沿用 `150rpm` 这个构建参数，目标已扩展为 10、15、25、40、60、85、115、150、200 rpm。安装 ARM GCC 后，在仓库根目录执行 `python3 tests/build_smoke.py --foc 150rpm` 可检查编译和链接，不烧录。KEY1 降档，KEY_UP 升档，KEY2 仅在就绪且松开 KEY0 时切换方向。
@@ -82,7 +84,7 @@ I0=6、7 长按确认和运行时，滤波速度绝对值超过 12 rad/s 或单�
 
 ## 当前源码的编译与模拟
 
-ARM GCC 加入 PATH 或各命令追加 `--cc "编译器完整路径"`。模拟脚本依赖 Python 的 unicorn 2 和 pyelftools。九档测试的预期值仍与源码有差异，见[当前回归状态](项目进度.md#当前回归状态)。
+ARM GCC 加入 PATH 或各命令追加 `--cc "编译器完整路径"`。模拟脚本依赖 Python 的 unicorn 2 和 pyelftools。只有主机 GCC 时可运行 `python3 tests/run_host.py`，旋钮测试也只在该脚本中。见[当前回归状态](项目进度.md#当前回归状态)。
 
 ```text
 python3 tests/build_smoke.py --foc key2
