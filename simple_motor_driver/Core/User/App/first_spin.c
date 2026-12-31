@@ -51,6 +51,13 @@ static float integral_v, reference;
 static uint32_t previous_ms;
 static unsigned level;
 static int uq_sign = FOC_SIGN;
+#ifdef FOC_SMOOTH
+#ifndef FOC_150RPM
+#error "FOC_SMOOTH requires FOC_150RPM"
+#endif
+#include "../Control/speed_loop.h"
+static SpeedLoop speed_loop;
+#endif
 
 /* Project sensor velocity onto the commanded direction. Never command
    an opposite-polarity q voltage. */
@@ -71,6 +78,15 @@ static float speed_voltage(uint32_t ms)
 #endif
     float error = direction * (reference - tracker.motion.velocity_rad_s);
     float limit = 0.20f * ramp;
+#ifdef FOC_SMOOTH
+    (void)error;
+    float along = direction * tracker.motion.velocity_rad_s;
+    float target_speed = direction * reference;
+    float following = fminf(fabsf(reference), fmaxf(0.0f, along));
+    limit = ramp * fminf(voltage_cap, 0.35f + 0.002f * 9.549297f * following);
+    return uq_sign * speed_loop_update(&speed_loop, target_speed, along, 0.0f, dt,
+                                       ramp * speed_loop_floor(along), limit);
+#else
     float min_out = 0.0f;
 #ifdef FOC_150RPM
     float following = fminf(fabsf(reference), fmaxf(0.0f, direction * tracker.motion.velocity_rad_s));
@@ -93,6 +109,7 @@ static float speed_voltage(uint32_t ms)
         integral_v = fminf(limit, fmaxf(0.0f, candidate));
     }
     return uq_sign * fminf(limit, fmaxf(min_out, p + integral_v));
+#endif
 }
 
 static void select_command(uint32_t now, bool allowed)
@@ -138,6 +155,9 @@ static void stop(enum SpinState next)
 #if MOTOR_EXPERIMENT == EXP_VOLTAGE_FOC
     if (reason == NONE) reason = OUTPUT;
     reference = integral_v = 0;
+#ifdef FOC_SMOOTH
+    speed_loop = (SpeedLoop){0};
+#endif
     previous_ms = 0;
 #endif
 }
@@ -315,7 +335,9 @@ void motor_app_poll(void)
     }
     if (now - last_tx >= 10u) {
         last_tx = now;
-#ifdef FOC_150RPM
+#ifdef FOC_SMOOTH
+        const float version = 9;
+#elif defined(FOC_150RPM)
         const float version = 8;
 #elif defined(FOC_CONTINUOUS)
         const float version = 7;

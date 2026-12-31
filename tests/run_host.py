@@ -8,12 +8,14 @@ import tempfile
 root = Path(__file__).resolve().parents[1]
 user = root / "simple_motor_driver/Core/User"
 spin = ["App/first_spin.c", "Control/angle_tracker.c", "Control/alignment.c",
-        "Control/svpwm.c", "Services/justfloat.c"]
+        "Control/svpwm.c", "Control/speed_loop.c", "Services/justfloat.c"]
 steady = ["-DFOC_KEY2", "-DFOC_CONTINUOUS"]
 nine = [*steady, "-DFOC_150RPM"]
+smooth = [*nine, "-DFOC_SMOOTH"]
 
 # name, test file, scenario count, experiment, FOC_SIGN, extra defines
 suites = [
+    ("smooth", "continuous_test.c", 6, 6, 1, [*smooth, "-DEXPECT_VERSION=9"]),
     ("nine-speed", "continuous_test.c", 6, 6, 1, nine),
     ("continuous", "continuous_test.c", 4, 6, 1, steady),
     ("key2", "first_spin_test.c", 27, 6, 1, ["-DFOC_KEY2"]),
@@ -24,6 +26,7 @@ suites = [
 ]
 # name, test file, sources. One plain main() each.
 units = [
+    ("speed-loop", "speed_loop_test.c", ["Control/speed_loop.c"]),
     ("encoder", "encoder_test.c", ["Devices/as5600/as5600.c", "Control/angle_tracker.c",
                                    "Services/justfloat.c"]),
 ]

@@ -37,7 +37,8 @@ def main():
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         output = Path(tmp) / "mock.elf"
-        for mode, sign, count, extra in [(6, 1, 6, ["-DFOC_KEY2", "-DFOC_CONTINUOUS", "-DFOC_150RPM"]),
+        for mode, sign, count, extra in [(6, 1, 6, ["-DFOC_KEY2", "-DFOC_CONTINUOUS", "-DFOC_150RPM", "-DFOC_SMOOTH", "-DEXPECT_VERSION=9"]),
+                                         (6, 1, 6, ["-DFOC_KEY2", "-DFOC_CONTINUOUS", "-DFOC_150RPM"]),
                                          (6, 1, 4, ["-DFOC_KEY2", "-DFOC_CONTINUOUS"]),
                                          (6, 1, 27, ["-DFOC_KEY2"]), (6, 1, 21, []),
                                          (6, -1, 21, []), (4, 1, 6, []), (5, 1, 11, [])]:
@@ -48,7 +49,7 @@ def main():
                             f"-DMOTOR_EXPERIMENT={mode}", f"-DFOC_SIGN={sign}", *extra,
                             "-I.", root / "tests" / test, "App/first_spin.c",
                             "Control/angle_tracker.c", "Control/alignment.c",
-                            "Control/svpwm.c", "Services/justfloat.c", "-lm", "-o", output],
+                            "Control/svpwm.c", "Control/speed_loop.c", "Services/justfloat.c", "-lm", "-o", output],
                            cwd=user, check=True)
             with output.open("rb") as stream:
                 elf = ELFFile(stream)

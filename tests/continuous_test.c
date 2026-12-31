@@ -5,6 +5,19 @@
 #include <string.h>
 
 volatile unsigned scenario;
+#ifdef FOC_SMOOTH
+/* Limited braking: up to 0.10 V against the commanded direction. */
+#define BRAKE_V 0.10001f
+#else
+#define BRAKE_V 0.00001f
+#endif
+#ifndef EXPECT_VERSION
+#ifdef FOC_150RPM
+#define EXPECT_VERSION 8
+#else
+#define EXPECT_VERSION 7
+#endif
+#endif
 static uint32_t tick;
 static bool key, enabled;
 static unsigned starts, powered, errors;
@@ -67,9 +80,9 @@ bool board_send(const uint8_t *data, uint16_t len)
     memcpy(frame, data, sizeof frame);
 #ifdef FOC_150RPM
     float following = fminf(fabsf(frame[12]), fmaxf(0, -frame[10] * frame[6]));
-    if (frame[0] != 8 || fabsf(q) > 0.35001f + 0.002f * 9.549297f * following) ++errors;
+    if (frame[0] != EXPECT_VERSION || fabsf(q) > 0.35001f + 0.002f * 9.549297f * following) ++errors;
 #else
-    if (frame[0] != 7) ++errors;
+    if (frame[0] != EXPECT_VERSION) ++errors;
 #endif
     if (fabsf(frame[4] - q) > 0.00001f) ++errors;
     if (scenario <= 1 && enabled) {
@@ -85,7 +98,7 @@ bool board_send(const uint8_t *data, uint16_t len)
         if ((tick == 2800 || tick == 3400 || tick == 4100 || tick == 5000 || tick == 8100)
             && fabsf(frame[13] - frame[11]) > 2) ++errors;
 #endif
-        if (frame[10] != sign || frame[11] != -sign * rpm || q * sign < -0.00001f) ++errors;
+        if (frame[10] != sign || frame[11] != -sign * rpm || q * sign < -BRAKE_V) ++errors;
     }
     return true;
 }
