@@ -22,6 +22,10 @@ static uint32_t tick;
 static bool key, enabled;
 static unsigned starts, powered, errors;
 static float angle, speed, q, frame[14];
+#ifdef FOC_LOW_LATENCY
+#include "Control/commutation.h"
+static float lead;
+#endif
 
 static void disable(void *ctx) { enabled = false; q = 0; }
 static bool enable(void *ctx) { ++starts; return enabled = key; }
@@ -47,6 +51,12 @@ static bool write_duty(void *ctx, MotorDutyABC d)
     float a = (2 * d.a - d.b - d.c) * 4;
     float b = (d.b - d.c) * 6.92820323f;
     q = -a * sinf(e) + b * cosf(e);
+#ifdef FOC_LOW_LATENCY
+    /* The vector leads the measured angle, so compare its length here and its
+       direction in board_send(), where the speed estimate is visible. */
+    lead = atanf((-a * cosf(e) - b * sinf(e)) / q);
+    q = copysignf(hypotf(a, b), q);
+#endif
 #ifdef FOC_150RPM
     if (!enabled || !key || !(fabsf(q) <= 0.80001f)) ++errors;
     if (scenario == 2 && fabsf(q) > 0.35001f) ++errors;
@@ -60,6 +70,7 @@ const MotorIO explorer_mini_io = {
 };
 void board_init_spin_key(void) {}
 void board_start_sampling(void) {}
+bool board_fast_encoder(void) { return scenario != 6; }
 bool board_spin_key(void) { return key; }
 uint32_t board_sample_tick_ms(void) { return tick; }
 bool board_refresh_spin(void) { return enabled; }
@@ -85,6 +96,10 @@ bool board_send(const uint8_t *data, uint16_t len)
     if (frame[0] != EXPECT_VERSION) ++errors;
 #endif
     if (fabsf(frame[4] - q) > 0.00001f) ++errors;
+#ifdef FOC_LOW_LATENCY
+    if (enabled && fabsf(q) > 0.02f &&
+        fabsf(lead - commutation_lead(frame[6])) > 0.001f) ++errors;
+#endif
     if (scenario <= 1 && enabled) {
         int sign = (scenario == 1 ? -1 : 1) * (starts == 1 ? 1 : -1);
 #ifdef FOC_150RPM
@@ -113,6 +128,7 @@ int main(void)
             if (!key || tick < 2200 || (tick >= 5100 && tick < 7500)) return 1;
         }
     }
+    if (scenario == 6) return starts != 0 || powered != 0 || frame[1] != 0;
     if (errors || enabled || frame[4] != 0 || frame[12] != 0) return 2;
 #ifdef FOC_150RPM
     if (scenario == 4) return starts != 1 || frame[1] != 5 || frame[9] != 5 ||

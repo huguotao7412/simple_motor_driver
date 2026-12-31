@@ -23,3 +23,15 @@ bool as5600_field(As5600Read read, void *bus, uint8_t *agc, uint16_t *magnitude)
     *magnitude = ((data[1] & 0x0Fu) << 8) | data[2];
     return true;
 }
+
+bool as5600_set_slow_filter(As5600Read read, As5600Write write, void *bus,
+                            As5600SlowFilter filter)
+{
+    /* CONF high byte: WD bit 5, FTH bits 4:2, SF bits 1:0. */
+    uint8_t conf;
+    if (!read(bus, 0x36, 0x07, &conf, 1)) return false;
+    uint8_t wanted = (uint8_t)((conf & ~0x03u) | filter);
+    if (conf == wanted) return true;
+    if (!write(bus, 0x36, 0x07, &wanted, 1)) return false;
+    return read(bus, 0x36, 0x07, &conf, 1) && (conf & 0x03u) == filter;
+}

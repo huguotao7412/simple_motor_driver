@@ -14,7 +14,7 @@ def main():
     parser.add_argument("--hex", type=Path, help="Also export a Release Intel HEX file")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--hand-turn", action="store_true")
-    mode.add_argument("--foc", choices=["positive", "negative", "key2", "continuous", "150rpm", "smooth"])
+    mode.add_argument("--foc", choices=["positive", "negative", "key2", "continuous", "150rpm", "smooth", "smooth-fast"])
     mode.add_argument("--first-spin", action="store_true", help="Build the KEY0 hold-to-run experiment")
     mode.add_argument("--alignment", action="store_true", help="Build the electrical alignment experiment")
     args = parser.parse_args()
@@ -33,8 +33,9 @@ def main():
     if args.hand_turn:
         flags.append("-DMOTOR_EXPERIMENT=2")
     # Each step builds on the previous one and reports its own I0.
-    steps = {"key2": 1, "continuous": 2, "150rpm": 3, "smooth": 4}
-    defines = ["-DFOC_KEY2", "-DFOC_CONTINUOUS", "-DFOC_150RPM", "-DFOC_SMOOTH"]
+    steps = {"key2": 1, "continuous": 2, "150rpm": 3, "smooth": 4, "smooth-fast": 5}
+    defines = ["-DFOC_KEY2", "-DFOC_CONTINUOUS", "-DFOC_150RPM", "-DFOC_SMOOTH",
+               "-DFOC_LOW_LATENCY"]
     if args.foc:
         flags.extend(["-DMOTOR_EXPERIMENT=6", "-DFOC_SIGN=" + ("-1" if args.foc == "negative" else "1")])
         flags.extend(defines[:steps.get(args.foc, 0)])

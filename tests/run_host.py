@@ -12,9 +12,11 @@ spin = ["App/first_spin.c", "Control/angle_tracker.c", "Control/alignment.c",
 steady = ["-DFOC_KEY2", "-DFOC_CONTINUOUS"]
 nine = [*steady, "-DFOC_150RPM"]
 smooth = [*nine, "-DFOC_SMOOTH"]
+fast = [*smooth, "-DFOC_LOW_LATENCY"]
 
 # name, test file, scenario count, experiment, FOC_SIGN, extra defines
 suites = [
+    ("smooth-fast", "continuous_test.c", 7, 6, 1, [*fast, "-DEXPECT_VERSION=10"]),
     ("smooth", "continuous_test.c", 6, 6, 1, [*smooth, "-DEXPECT_VERSION=9"]),
     ("nine-speed", "continuous_test.c", 6, 6, 1, nine),
     ("continuous", "continuous_test.c", 4, 6, 1, steady),

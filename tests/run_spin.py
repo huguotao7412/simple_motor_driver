@@ -37,7 +37,8 @@ def main():
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         output = Path(tmp) / "mock.elf"
-        for mode, sign, count, extra in [(6, 1, 6, ["-DFOC_KEY2", "-DFOC_CONTINUOUS", "-DFOC_150RPM", "-DFOC_SMOOTH", "-DEXPECT_VERSION=9"]),
+        for mode, sign, count, extra in [(6, 1, 7, ["-DFOC_KEY2", "-DFOC_CONTINUOUS", "-DFOC_150RPM", "-DFOC_SMOOTH", "-DFOC_LOW_LATENCY", "-DEXPECT_VERSION=10"]),
+                                         (6, 1, 6, ["-DFOC_KEY2", "-DFOC_CONTINUOUS", "-DFOC_150RPM", "-DFOC_SMOOTH", "-DEXPECT_VERSION=9"]),
                                          (6, 1, 6, ["-DFOC_KEY2", "-DFOC_CONTINUOUS", "-DFOC_150RPM"]),
                                          (6, 1, 4, ["-DFOC_KEY2", "-DFOC_CONTINUOUS"]),
                                          (6, 1, 27, ["-DFOC_KEY2"]), (6, 1, 21, []),

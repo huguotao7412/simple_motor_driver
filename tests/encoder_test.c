@@ -16,8 +16,36 @@ static bool mock_read(void *bus, uint8_t addr, uint8_t reg, uint8_t *dst, uint16
     return true;
 }
 
+static uint8_t conf;
+static unsigned conf_writes;
+static bool conf_read(void *bus, uint8_t addr, uint8_t reg, uint8_t *dst, uint16_t len)
+{
+    if (!bus || addr != 0x36 || reg != 0x07 || len != 1) return false;
+    *dst = conf;
+    return true;
+}
+static bool conf_write(void *bus, uint8_t addr, uint8_t reg, const uint8_t *src, uint16_t len)
+{
+    if (!bus || addr != 0x36 || reg != 0x07 || len != 1) return false;
+    ++conf_writes;
+    conf = *src;
+    return true;
+}
+static bool stuck_write(void *bus, uint8_t addr, uint8_t reg, const uint8_t *src, uint16_t len)
+{
+    return true;
+}
+
 int main(void)
 {
+    /* Only SF changes, the threshold and watchdog bits stay. */
+    conf = 0x3C;
+    CHECK(as5600_set_slow_filter(conf_read, conf_write, &conf, AS5600_SF_550_US));
+    CHECK(conf == 0x3E && conf_writes == 1);
+    CHECK(as5600_set_slow_filter(conf_read, conf_write, &conf, AS5600_SF_550_US));
+    CHECK(conf_writes == 1);
+    CHECK(!as5600_set_slow_filter(conf_read, stuck_write, &conf, AS5600_SF_286_US));
+    CHECK(!as5600_set_slow_filter(conf_read, conf_write, NULL, AS5600_SF_286_US));
     uint16_t raw = 0;
     CHECK(as5600_read(mock_read, NULL, &raw) == AS5600_BUS_ERROR);
     CHECK(as5600_read(mock_read, &raw, &raw) == AS5600_NO_MAGNET);

@@ -134,6 +134,21 @@ static bool read_registers(void *bus, uint8_t address, uint8_t reg,
     return false;
 }
 
+#ifdef FOC_LOW_LATENCY
+static bool write_registers(void *bus, uint8_t address, uint8_t reg,
+                            const uint8_t *bytes, uint16_t length)
+{
+    return HAL_I2C_Mem_Write(bus, address << 1, reg, I2C_MEMADD_SIZE_8BIT,
+                             (uint8_t *)bytes, length, 2u) == HAL_OK;
+}
+
+bool board_fast_encoder(void)
+{
+    return as5600_set_slow_filter(read_registers, write_registers, &hi2c1,
+                                  AS5600_SF_550_US);
+}
+#endif
+
 static uint32_t board_time_us(void)
 {
     if (!us_clock_ready) return HAL_GetTick() * 1000u;

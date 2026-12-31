@@ -58,6 +58,12 @@ static int uq_sign = FOC_SIGN;
 #include "../Control/speed_loop.h"
 static SpeedLoop speed_loop;
 #endif
+#ifdef FOC_LOW_LATENCY
+#ifndef FOC_SMOOTH
+#error "FOC_LOW_LATENCY requires FOC_SMOOTH"
+#endif
+#include "../Control/commutation.h"
+#endif
 
 /* Project sensor velocity onto the commanded direction. Never command
    an opposite-polarity q voltage. */
@@ -169,6 +175,9 @@ static bool drive(uint32_t ms)
     if (!(fabsf(drive_v) <= voltage_cap)) return false;
     MotorVoltageDQ voltage = {0, drive_v};
     float angle = electrical;
+#ifdef FOC_LOW_LATENCY
+    angle += commutation_lead(tracker.motion.velocity_rad_s);
+#endif
 #else
 #if MOTOR_EXPERIMENT == EXP_ALIGNMENT
     drive_v = ms < 500 ? 0.65f * (ms / 500.0f) : 0.65f;
@@ -276,6 +285,10 @@ void motor_app_poll(void)
 #endif
             since = now;
             state = HOLD;
+#ifdef FOC_LOW_LATENCY
+            /* Every run, since a sensor power cycle restores the slow filter. */
+            if (!board_fast_encoder()) state = WAIT_RELEASE;
+#endif
         } else if (state == HOLD) {
             if (!key) state = READY;
             else if (now - since >= 1000u) {
@@ -335,7 +348,9 @@ void motor_app_poll(void)
     }
     if (now - last_tx >= 10u) {
         last_tx = now;
-#ifdef FOC_SMOOTH
+#ifdef FOC_LOW_LATENCY
+        const float version = 10;
+#elif defined(FOC_SMOOTH)
         const float version = 9;
 #elif defined(FOC_150RPM)
         const float version = 8;
