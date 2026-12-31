@@ -1,7 +1,7 @@
 /* Whole-app simulation against a rough 2804 model with position-dependent
    load, static friction and AS5600 quantization. Every motor parameter is an
    assumption, so use this to compare builds, not to predict bench numbers.
-   argv scenario = speed level index. Prints mean, deviation, min, max rpm. */
+   argv scenario = speed level index, plus 100 to press KEY2 while running. Prints mean, deviation, min, max rpm. */
 #include "App/app.h"
 #include "Targets/explorer_mini/board.h"
 #include <math.h>
@@ -17,13 +17,15 @@
 volatile unsigned scenario;
 static uint32_t tick;
 static bool key, enabled;
-static float theta = 1, omega, sensed = 1, q, frame[16];
+/* double: single precision loses the 10 us angle steps after a few turns */
+static double theta = 1, sensed = 1;
+static float omega, q, frame[16];
 
 static void step(void)
 {
     const float ke = 0.0245f, dt = 1e-5f;
     for (int i = 0; i < 100; ++i) {
-        float load = 0.045f * sinf(12 * theta + 0.7f) + 0.015f * sinf(7 * theta);
+        float load = 0.045f * (float)sin(12 * theta + 0.7) + 0.015f * (float)sin(7 * theta);
         float drive = (enabled ? -q : 0) - load - ke * omega;
         float friction = 0.05f;
         if (fabsf(omega) < 0.02f && fabsf(drive) < friction) omega = 0;
@@ -39,16 +41,16 @@ static void disable(void *ctx) { enabled = false; q = 0; }
 static bool enable(void *ctx) { return enabled = key; }
 static bool read_angle(void *ctx, float *rad, uint32_t *stamp)
 {
-    const float turn = 6.283185307f;
-    float wrapped = sensed - turn * floorf(sensed / turn);
-    *rad = fmodf(roundf(wrapped * (4096 / turn)), 4096) * (turn / 4096);
+    const double turn = 6.283185307179586;
+    double wrapped = sensed - turn * floor(sensed / turn);
+    *rad = (float)(fmod(round(wrapped * (4096 / turn)), 4096) * (turn / 4096));
     *stamp = tick * 1000;
     return true;
 }
 static bool write_duty(void *ctx, MotorDutyABC d)
 {
     /* Torque-producing component at the true rotor angle. */
-    float e = -7 * theta - 299.21f * 0.01745329252f;
+    float e = (float)fmod(-7 * theta - 299.21 * 0.01745329252, 6.283185307179586);
     float a = (2 * d.a - d.b - d.c) * 4;
     float b = (d.b - d.c) * 6.92820323f;
     q = -a * sinf(e) + b * cosf(e);
@@ -66,8 +68,9 @@ bool board_refresh_spin(void) { return enabled; }
 As5600Status board_encoder_status(void) { return AS5600_OK; }
 unsigned board_level_keys(void)
 {
+    if (scenario >= 100 && tick >= 5000 && tick < 5100) return 4;
     uint32_t t = tick - 1100;
-    return tick >= 1100 && t < scenario * 80 && t % 80 < 40 ? 2 : 0;
+    return tick >= 1100 && t < scenario % 100 * 80 && t % 80 < 40 ? 2 : 0;
 }
 bool board_send(const uint8_t *data, uint16_t len)
 {

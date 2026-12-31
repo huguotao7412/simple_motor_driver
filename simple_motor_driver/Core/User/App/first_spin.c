@@ -64,6 +64,15 @@ static SpeedLoop speed_loop;
 #endif
 #include "../Control/commutation.h"
 #endif
+#ifdef FOC_RIPPLE
+#ifndef FOC_LOW_LATENCY
+#error "FOC_RIPPLE requires FOC_LOW_LATENCY"
+#endif
+#include "../Control/ripple.h"
+static Ripple ripple;
+static bool ripple_on = true;
+static float ripple_v;
+#endif
 
 /* Project sensor velocity onto the commanded direction. Never command
    an opposite-polarity q voltage. */
@@ -90,7 +99,14 @@ static float speed_voltage(uint32_t ms)
     float target_speed = direction * reference;
     float following = fminf(fabsf(reference), fmaxf(0.0f, along));
     limit = ramp * fminf(voltage_cap, 0.35f + 0.002f * 9.549297f * following);
-    return uq_sign * speed_loop_update(&speed_loop, target_speed, along, 0.0f, dt,
+    float extra = 0.0f;
+#ifdef FOC_RIPPLE
+    if (ripple_on)
+        extra = ripple_update(&ripple, direction * tracker.previous_rad, target_speed,
+                              along, dt, ramp >= 1.0f && reference == target);
+    ripple_v = extra;
+#endif
+    return uq_sign * speed_loop_update(&speed_loop, target_speed, along, extra, dt,
                                        ramp * speed_loop_floor(along), limit);
 #else
     float min_out = 0.0f;
@@ -137,6 +153,13 @@ static void select_command(uint32_t now, bool allowed)
         if (keys == 2 && level + 1 < sizeof levels / sizeof levels[0]) ++level;
 #ifdef FOC_KEY2
         if (keys == 4 && state == READY) uq_sign = -uq_sign;
+#ifdef FOC_RIPPLE
+        /* While running, KEY2 compares with and without compensation. */
+        if (keys == 4 && state == SPIN) {
+            ripple_on = !ripple_on;
+            ripple = (Ripple){0};
+        }
+#endif
 #endif
         armed = false;
     }
@@ -163,6 +186,10 @@ static void stop(enum SpinState next)
     reference = integral_v = 0;
 #ifdef FOC_SMOOTH
     speed_loop = (SpeedLoop){0};
+#ifdef FOC_RIPPLE
+    ripple = (Ripple){0};
+    ripple_v = 0;
+#endif
 #endif
     previous_ms = 0;
 #endif
@@ -348,7 +375,9 @@ void motor_app_poll(void)
     }
     if (now - last_tx >= 10u) {
         last_tx = now;
-#ifdef FOC_LOW_LATENCY
+#ifdef FOC_RIPPLE
+        const float version = 11;
+#elif defined(FOC_LOW_LATENCY)
         const float version = 10;
 #elif defined(FOC_SMOOTH)
         const float version = 9;
@@ -367,6 +396,9 @@ void motor_app_poll(void)
             valid ? rad * 57.29578f : -1, valid ? electrical * 57.29578f : -1,
             (float)reason, uq_sign, MOTOR_2804_DIRECTION * uq_sign * levels[level],
             reference, valid ? tracker.motion.velocity_rad_s * 9.549297f : 0,
+#endif
+#ifdef FOC_RIPPLE
+            ripple_v,
 #endif
 #if MOTOR_EXPERIMENT == EXP_ALIGNMENT
             command_rad * 57.29578f, alignment.forward_rad * 57.29578f,

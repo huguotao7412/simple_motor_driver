@@ -1,5 +1,6 @@
 """Run the portable board-mock tests with the host GCC. No ARM tools needed."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import subprocess
 import sys
@@ -8,14 +9,17 @@ import tempfile
 root = Path(__file__).resolve().parents[1]
 user = root / "simple_motor_driver/Core/User"
 spin = ["App/first_spin.c", "Control/angle_tracker.c", "Control/alignment.c",
-        "Control/svpwm.c", "Control/speed_loop.c", "Services/justfloat.c"]
+        "Control/svpwm.c", "Control/speed_loop.c", "Control/ripple.c",
+        "Services/justfloat.c"]
 steady = ["-DFOC_KEY2", "-DFOC_CONTINUOUS"]
 nine = [*steady, "-DFOC_150RPM"]
 smooth = [*nine, "-DFOC_SMOOTH"]
 fast = [*smooth, "-DFOC_LOW_LATENCY"]
+ripple = [*fast, "-DFOC_RIPPLE"]
 
 # name, test file, scenario count, experiment, FOC_SIGN, extra defines
 suites = [
+    ("smooth-ripple", "continuous_test.c", 7, 6, 1, [*ripple, "-DEXPECT_VERSION=11"]),
     ("smooth-fast", "continuous_test.c", 7, 6, 1, [*fast, "-DEXPECT_VERSION=10"]),
     ("smooth", "continuous_test.c", 6, 6, 1, [*smooth, "-DEXPECT_VERSION=9"]),
     ("nine-speed", "continuous_test.c", 6, 6, 1, nine),
@@ -28,6 +32,7 @@ suites = [
 ]
 # name, test file, sources. One plain main() each.
 units = [
+    ("ripple", "ripple_test.c", ["Control/ripple.c", "Control/speed_loop.c"]),
     ("speed-loop", "speed_loop_test.c", ["Control/speed_loop.c"]),
     ("encoder", "encoder_test.c", ["Devices/as5600/as5600.c", "Control/angle_tracker.c",
                                    "Services/justfloat.c"]),
@@ -40,33 +45,38 @@ def compile_test(cc, output, test, sources, flags):
                    cwd=user, check=True)
 
 
+def run_unit(cc, tmp, name, test, sources):
+    output = tmp / f"unit-{name}"
+    compile_test(cc, output, test, sources, [])
+    code = subprocess.run([output]).returncode
+    return not code, f"{name}: " + ("passed" if not code else f"failed, code {code}")
+
+
+def run_suite(cc, tmp, name, test, count, mode, sign, extra):
+    flags = [f"-DMOTOR_EXPERIMENT={mode}", f"-DFOC_SIGN={sign}", *extra,
+             "-Dmain=scenario_main"]
+    output = tmp / f"suite-{name}"
+    compile_test(cc, output, test, [*spin, tmp / "host_main.o"], flags)
+    codes = {case: subprocess.run([output, str(case)]).returncode for case in range(count)}
+    bad = {case: code for case, code in codes.items() if code}
+    return not bad, (f"{name}: {count - len(bad)}/{count} passed" +
+                     (f", failed {{case: code}} {bad}" if bad else ""))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cc", default="gcc")
     args = parser.parse_args()
-    failures = 0
-    with tempfile.TemporaryDirectory() as tmp:
-        output = Path(tmp) / "test"
-        for name, test, sources in units:
-            compile_test(args.cc, output, test, sources, [])
-            code = subprocess.run([output]).returncode
-            failures += code != 0
-            print(f"{name}: " + ("passed" if not code else f"failed, code {code}"))
-        for name, test, count, mode, sign, extra in suites:
-            flags = [f"-DMOTOR_EXPERIMENT={mode}", f"-DFOC_SIGN={sign}", *extra,
-                     "-Dmain=scenario_main"]
-            obj = Path(tmp) / "host_main.o"
-            subprocess.run([args.cc, "-c", root / "tests/host_main.c", "-o", obj], check=True)
-            compile_test(args.cc, output, test, [*spin, obj], flags)
-            bad = {}
-            for case in range(count):
-                code = subprocess.run([output, str(case)]).returncode
-                if code:
-                    bad[case] = code
-            failures += len(bad)
-            print(f"{name}: {count - len(bad)}/{count} passed" +
-                  (f", failed {{case: code}} {bad}" if bad else ""))
-    return 1 if failures else 0
+    with tempfile.TemporaryDirectory() as folder, ThreadPoolExecutor(4) as pool:
+        tmp = Path(folder)
+        subprocess.run([args.cc, "-c", root / "tests/host_main.c", "-o",
+                        tmp / "host_main.o"], check=True)
+        jobs = [pool.submit(run_unit, args.cc, tmp, *unit) for unit in units]
+        jobs += [pool.submit(run_suite, args.cc, tmp, *suite) for suite in suites]
+        results = [job.result() for job in jobs]
+    for _, line in results:
+        print(line)
+    return 0 if all(good for good, _ in results) else 1
 
 
 if __name__ == "__main__":

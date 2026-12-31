@@ -21,7 +21,13 @@ volatile unsigned scenario;
 static uint32_t tick;
 static bool key, enabled;
 static unsigned starts, powered, errors;
-static float angle, speed, q, frame[14];
+#ifdef FOC_RIPPLE
+enum { CHANNELS = 15 };       /* I14 is the compensation voltage */
+static unsigned compensated;
+#else
+enum { CHANNELS = 14 };
+#endif
+static float angle, speed, q, frame[CHANNELS];
 #ifdef FOC_LOW_LATENCY
 #include "Control/commutation.h"
 static float lead;
@@ -87,7 +93,7 @@ unsigned board_level_keys(void)
 }
 bool board_send(const uint8_t *data, uint16_t len)
 {
-    if (len != 60) { ++errors; return false; }
+    if (len != 4 * CHANNELS + 4) { ++errors; return false; }
     memcpy(frame, data, sizeof frame);
 #ifdef FOC_150RPM
     float following = fminf(fabsf(frame[12]), fmaxf(0, -frame[10] * frame[6]));
@@ -96,6 +102,13 @@ bool board_send(const uint8_t *data, uint16_t len)
     if (frame[0] != EXPECT_VERSION) ++errors;
 #endif
     if (fabsf(frame[4] - q) > 0.00001f) ++errors;
+#ifdef FOC_RIPPLE
+    if (!(fabsf(frame[14]) <= 0.08001f)) ++errors;
+    if (enabled && frame[14] != 0) ++compensated;
+    /* KEY2 at 3800 ms turns compensation off, it does not reverse the motor. */
+    if ((!enabled || (scenario <= 1 && starts == 1 && tick >= 3900)) && frame[14] != 0)
+        ++errors;
+#endif
 #ifdef FOC_LOW_LATENCY
     if (enabled && fabsf(q) > 0.02f &&
         fabsf(lead - commutation_lead(frame[6])) > 0.001f) ++errors;
@@ -131,6 +144,9 @@ int main(void)
     if (scenario == 6) return starts != 0 || powered != 0 || frame[1] != 0;
     if (errors || enabled || frame[4] != 0 || frame[12] != 0) return 2;
 #ifdef FOC_150RPM
+#ifdef FOC_RIPPLE
+    if (scenario <= 1 && !compensated) return 3;
+#endif
     if (scenario == 4) return starts != 1 || frame[1] != 5 || frame[9] != 5 ||
                               powered < 1700 || powered > 1760;
     if (scenario == 5) return starts != 2 || powered != 3600 || frame[9] != 2;
