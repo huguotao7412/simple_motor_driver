@@ -39,7 +39,8 @@ int main(void)
     angle_update(&t, 6.28f, UINT32_MAX - 499u);
     angle_update(&t, 0.01f, 500);
     CHECK(t.motion.position_rad > 0.013f && t.motion.position_rad < 0.014f);
-    CHECK(t.motion.velocity_rad_s > 0.6f && t.motion.velocity_rad_s < 0.7f);
+    /* 13.2 rad/s raw step through one 1 ms update of the 15 ms low-pass. */
+    CHECK(t.motion.velocity_rad_s > 0.8f && t.motion.velocity_rad_s < 0.85f);
     angle_update(&t, 6.28f, 1500);
     CHECK(t.motion.position_rad == 0 && t.motion.velocity_rad_s < 0);
     angle_update(&t, 3.0f, 15000);

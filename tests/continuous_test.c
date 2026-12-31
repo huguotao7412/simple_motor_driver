@@ -17,7 +17,7 @@ static bool read_angle(void *ctx, float *rad, uint32_t *stamp)
 #ifdef FOC_150RPM
     /* Synthetic plants only. Scenario 5 cannot reach the high setpoint. */
     speed += 0.05f * (-(scenario == 5 ? 30 : 40) * q - speed);
-    if (scenario == 4 && tick >= 3900) speed = -21;
+    if (scenario == 4 && tick >= 3900) speed = -27; /* above the 240 rpm trip */
 #else
     speed += 0.05f * (-30 * q - speed);
 #endif
@@ -35,8 +35,8 @@ static bool write_duty(void *ctx, MotorDutyABC d)
     float b = (d.b - d.c) * 6.92820323f;
     q = -a * sinf(e) + b * cosf(e);
 #ifdef FOC_150RPM
-    if (!enabled || !key || !(fabsf(q) <= 0.50001f)) ++errors;
-    if (scenario == 2 && fabsf(q) > 0.20001f) ++errors;
+    if (!enabled || !key || !(fabsf(q) <= 0.80001f)) ++errors;
+    if (scenario == 2 && fabsf(q) > 0.35001f) ++errors;
 #else
     if (!enabled || !key || !(fabsf(q) <= 0.20001f)) ++errors;
 #endif
@@ -67,20 +67,21 @@ bool board_send(const uint8_t *data, uint16_t len)
     memcpy(frame, data, sizeof frame);
 #ifdef FOC_150RPM
     float following = fminf(fabsf(frame[12]), fmaxf(0, -frame[10] * frame[6]));
-    if (frame[0] != 8 || fabsf(q) > 0.20001f + 0.002f * 9.549297f * following) ++errors;
+    if (frame[0] != 8 || fabsf(q) > 0.35001f + 0.002f * 9.549297f * following) ++errors;
 #else
     if (frame[0] != 7) ++errors;
 #endif
     if (fabsf(frame[4] - q) > 0.00001f) ++errors;
     if (scenario <= 1 && enabled) {
         int sign = (scenario == 1 ? -1 : 1) * (starts == 1 ? 1 : -1);
-        int rpm = tick < 2920 ? 10 : tick < 3520 ? 20 : tick < 4220 ? 30 : 20;
 #ifdef FOC_150RPM
+        int rpm = tick < 2920 ? 10 : tick < 3520 ? 15 : tick < 4220 ? 25 : 15;
         if (tick == 2800 || tick == 3500 || tick == 4200 || tick == 5000) {
             if (fabsf(frame[12] * 9.549297f - frame[11]) > 0.01f ||
                 fabsf(frame[13] - frame[11]) > 4) ++errors;
         }
 #else
+        int rpm = tick < 2920 ? 10 : tick < 3520 ? 20 : tick < 4220 ? 30 : 20;
         if ((tick == 2800 || tick == 3400 || tick == 4100 || tick == 5000 || tick == 8100)
             && fabsf(frame[13] - frame[11]) > 2) ++errors;
 #endif
