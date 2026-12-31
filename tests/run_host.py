@@ -16,9 +16,13 @@ nine = [*steady, "-DFOC_150RPM"]
 smooth = [*nine, "-DFOC_SMOOTH"]
 fast = [*smooth, "-DFOC_LOW_LATENCY"]
 ripple = [*fast, "-DFOC_RIPPLE"]
+knob = ["App/knob.c", "Experiments/HapticKnob/haptic_knob.c", "Control/angle_tracker.c",
+        "Control/svpwm.c", "Services/justfloat.c"]
 
 # name, test file, scenario count, experiment, FOC_SIGN, extra defines
 suites = [
+    # Case times 10, plus 0 to 2 for the simulated rotor inertia.
+    ("knob", "knob_test.c", [c * 10 + i for c in range(9) for i in range(3)], 7, 1, []),
     ("smooth-ripple", "continuous_test.c", 7, 6, 1, [*ripple, "-DEXPECT_VERSION=11"]),
     ("smooth-fast", "continuous_test.c", 7, 6, 1, [*fast, "-DEXPECT_VERSION=10"]),
     ("smooth", "continuous_test.c", 6, 6, 1, [*smooth, "-DEXPECT_VERSION=9"]),
@@ -56,10 +60,11 @@ def run_suite(cc, tmp, name, test, count, mode, sign, extra):
     flags = [f"-DMOTOR_EXPERIMENT={mode}", f"-DFOC_SIGN={sign}", *extra,
              "-Dmain=scenario_main"]
     output = tmp / f"suite-{name}"
-    compile_test(cc, output, test, [*spin, tmp / "host_main.o"], flags)
-    codes = {case: subprocess.run([output, str(case)]).returncode for case in range(count)}
+    compile_test(cc, output, test, [*(knob if mode == 7 else spin), tmp / "host_main.o"], flags)
+    cases = count if isinstance(count, list) else range(count)
+    codes = {case: subprocess.run([output, str(case)]).returncode for case in cases}
     bad = {case: code for case, code in codes.items() if code}
-    return not bad, (f"{name}: {count - len(bad)}/{count} passed" +
+    return not bad, (f"{name}: {len(cases) - len(bad)}/{len(cases)} passed" +
                      (f", failed {{case: code}} {bad}" if bad else ""))
 
 

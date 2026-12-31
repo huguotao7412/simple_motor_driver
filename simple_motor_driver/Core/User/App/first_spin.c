@@ -1,5 +1,5 @@
 #include "app.h"
-#if POWERED_EXPERIMENT
+#if POWERED_EXPERIMENT && MOTOR_EXPERIMENT != EXP_HAPTIC_KNOB
 #include "../Control/angle_tracker.h"
 #include "../Control/svpwm.h"
 #include "../Services/justfloat.h"
@@ -19,6 +19,7 @@ static float start_absolute, command_rad;
 static int result;
 #elif MOTOR_EXPERIMENT == EXP_VOLTAGE_FOC
 #include "../Config/motor_2804.h"
+#include "../Control/commutation.h"
 #include <math.h>
 #if FOC_SIGN != 1 && FOC_SIGN != -1
 #error "Select initial FOC_SIGN=1 or -1"
@@ -62,7 +63,6 @@ static SpeedLoop speed_loop;
 #ifndef FOC_SMOOTH
 #error "FOC_LOW_LATENCY requires FOC_SMOOTH"
 #endif
-#include "../Control/commutation.h"
 #endif
 #ifdef FOC_RIPPLE
 #ifndef FOC_LOW_LATENCY
@@ -165,15 +165,6 @@ static void select_command(uint32_t now, bool allowed)
     }
 }
 
-static float electrical_angle(float mechanical)
-{
-    const float turn = 6.283185307f;
-    float angle = MOTOR_2804_DIRECTION * MOTOR_2804_POLE_PAIRS * mechanical
-                  - MOTOR_2804_OFFSET_RAD;
-    angle = fmodf(angle, turn);
-    if (angle < 0) angle += turn;
-    return angle < turn ? angle : 0;
-}
 #endif
 
 static void stop(enum SpinState next)
@@ -257,7 +248,7 @@ void motor_app_poll(void)
     valid = valid && rad >= 0 && rad < 6.283185307f;
     float step_speed = 0;
     if (valid) {
-        electrical = electrical_angle(rad);
+        electrical = commutation_angle(rad);
         if (tracker.initialized) {
             uint32_t dt = stamp - tracker.previous_us;
             if (!dt || dt > 3000u) late = true;

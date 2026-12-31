@@ -18,6 +18,7 @@ def main():
                                        "smooth-ripple"])
     mode.add_argument("--first-spin", action="store_true", help="Build the KEY0 hold-to-run experiment")
     mode.add_argument("--alignment", action="store_true", help="Build the electrical alignment experiment")
+    mode.add_argument("--knob", action="store_true", help="Build the haptic knob experiment")
     args = parser.parse_args()
     sources = sorted(project.glob("Core/**/*.c"))
     sources += sorted(project.glob("Drivers/STM32F4xx_HAL_Driver/Src/*.c"))
@@ -43,6 +44,8 @@ def main():
         flags.extend(defines[:steps.get(args.foc, 0)])
     if args.first_spin:
         flags.append("-DMOTOR_EXPERIMENT=4")
+    if args.knob:
+        flags.append("-DMOTOR_EXPERIMENT=7")
     if args.alignment:
         flags.append("-DMOTOR_EXPERIMENT=5")
     with tempfile.TemporaryDirectory() as tmp:

@@ -6,6 +6,8 @@
 #include "usart.h"
 #include <string.h>
 
+#define LEVEL_KEYS (MOTOR_EXPERIMENT == EXP_VOLTAGE_FOC || MOTOR_EXPERIMENT == EXP_HAPTIC_KNOB)
+
 static volatile uint32_t sample_tick;
 static As5600Status status = AS5600_BUS_ERROR;
 static uint16_t raw;
@@ -25,7 +27,7 @@ void board_init_spin_key(void)
     GPIO_InitTypeDef key = {.Pin = GPIO_PIN_4, .Mode = GPIO_MODE_INPUT,
                             .Pull = GPIO_PULLUP};
     HAL_GPIO_Init(GPIOE, &key);
-#if MOTOR_EXPERIMENT == EXP_VOLTAGE_FOC
+#if LEVEL_KEYS
     key.Pin = GPIO_PIN_3;
 #ifdef FOC_KEY2
     key.Pin |= GPIO_PIN_2;
@@ -38,7 +40,7 @@ void board_init_spin_key(void)
 #endif
 }
 
-#if MOTOR_EXPERIMENT == EXP_VOLTAGE_FOC
+#if LEVEL_KEYS
 unsigned board_level_keys(void)
 {
     unsigned down = HAL_GPIO_ReadPin(GPIOE, GPIO_PIN_3) == GPIO_PIN_RESET;
@@ -134,7 +136,7 @@ static bool read_registers(void *bus, uint8_t address, uint8_t reg,
     return false;
 }
 
-#ifdef FOC_LOW_LATENCY
+#if defined(FOC_LOW_LATENCY) || MOTOR_EXPERIMENT == EXP_HAPTIC_KNOB
 static bool write_registers(void *bus, uint8_t address, uint8_t reg,
                             const uint8_t *bytes, uint16_t length)
 {
